@@ -1575,6 +1575,12 @@ class ModuleInterface:
             override_song_codec = kwargs.get('song_codec')
             effective_codec = self._quality_to_codec(quality_tier) if quality_tier else (self._get_gamdl_codec(override_song_codec) if override_song_codec else self.song_codec)
 
+            # Auto-downgrade ALAC/Atmos to AAC when wrapper is not available
+            if effective_codec in (GamdlSongCodec.ALAC, GamdlSongCodec.ATMOS) and not self.use_wrapper:
+                if self._debug:
+                    print(f"[{module_information.service_name} DEBUG] Downgrading {effective_codec.name} to AAC for info display — wrapper is not enabled.")
+                effective_codec = GamdlSongCodec.AAC_WEB
+
             if self._debug: print(f"[{module_information.service_name} DEBUG] info effective_codec: {effective_codec.name if hasattr(effective_codec, 'name') else str(effective_codec)}")
 
             display_codec = CodecEnum.AAC
@@ -1758,6 +1764,14 @@ class ModuleInterface:
 
         # Whether this download asked for the wrapper (settings or per-track override)
         wrapper_requested = bool(override_use_wrapper if override_use_wrapper is not None else self.use_wrapper)
+
+        # Auto-downgrade ALAC/Atmos to AAC when wrapper is not available
+        if effective_codec in (GamdlSongCodec.ALAC, GamdlSongCodec.ATMOS) and not wrapper_requested:
+            if self._debug:
+                print(f"[Apple Music Debug] Downgrading {effective_codec.name} to AAC — wrapper is not enabled.")
+            if self.printer:
+                self.printer.oprint(f"       Note: {effective_codec.name} requires the wrapper. Falling back to AAC.", 0)
+            effective_codec = GamdlSongCodec.AAC_WEB
 
         # Always log important selection info to GUI output when debug is on
         if self._debug:
